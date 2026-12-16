@@ -32,3 +32,10 @@ Jika ada domain (contoh `khairulhartanah.com`), masukkan di **Settings → Pages
 
 ### Pilihan hos percuma lain
 Netlify, Cloudflare Pages atau Vercel juga percuma. Sambungkan repo ini, tiada build command, dan publish directory `/`.
+
+## Group Marketing Assistant (aplikasi telefon)
+Aplikasi PWA peribadi untuk menyediakan iklan hartanah dan mengurus giliran posting ke Facebook Group, dalam folder `app/` (kod sumber dalam `marketing-assistant/`).
+
+- Buka `https://brohartanah88.github.io/website-hartanah/app/` di Chrome Android, kemudian **⋮ → Add to Home screen**
+- Semua data disimpan dalam telefon sahaja (tiada server, tiada kata laluan Facebook)
+- Panduan penuh: [`marketing-assistant/README.md`](marketing-assistant/README.md)
