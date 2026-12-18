@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight, Download, Film, ImagePlus, Play, RefreshCw, Share2, Trash2, X } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { mediaFiles, useMediaUrl, useStore } from '../lib/store'
 import type { MediaItem } from '../lib/types'
 import { cx, fmtBytes } from '../lib/util'
@@ -194,20 +194,41 @@ export function MediaReference({ ids }: { ids: string[] }) {
   const { media, toast } = useStore()
   const [viewing, setViewing] = useState<MediaItem | null>(null)
   const items = ids.map((id) => media[id]).filter(Boolean)
+  // Read the files before the tap: Chrome only opens the share sheet if it is
+  // called right after the tap, and reading a large video can take seconds.
+  const [files, setFiles] = useState<File[] | null>(null)
+  const key = items.map((m) => m.id).join(',')
+  useEffect(() => {
+    let live = true
+    setFiles(null)
+    mediaFiles(items).then((f) => live && setFiles(f))
+    return () => {
+      live = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key])
   if (!items.length) return null
 
-  async function share() {
-    const files = await mediaFiles(items)
-    const data = { files }
-    try {
-      if (navigator.canShare?.(data)) {
-        await navigator.share(data)
-        return
-      }
-      toast('Sharing files is not supported in this browser. Use Save instead.', 'info')
-    } catch (e) {
-      if ((e as DOMException)?.name !== 'AbortError') toast('Could not open the share menu', 'error')
+  function share() {
+    if (!files) {
+      toast('Still preparing your media, try again in a moment', 'info')
+      return
     }
+    const data = { files }
+    if (!navigator.canShare?.(data)) {
+      toast('This browser cannot share these files. Use "Save to phone" instead.', 'info')
+      return
+    }
+    navigator.share(data).catch((e: DOMException) => {
+      if (e?.name === 'AbortError') return
+      const mb = files.reduce((s, f) => s + f.size, 0) / 1024 / 1024
+      toast(
+        e?.name === 'NotAllowedError'
+          ? `Android refused to share this media (${mb.toFixed(0)} MB). It may be too large. Use "Save to phone" instead.`
+          : `Could not open the share menu (${e?.name || 'error'})`,
+        'error',
+      )
+    })
   }
 
   async function save() {

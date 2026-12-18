@@ -250,11 +250,42 @@ export function useMediaUrl(id: string) {
 }
 
 /** Files for the Android share sheet / download. */
+// Chrome on Android only shares files whose extension it recognises.
+const EXT: Record<string, string> = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+  'image/gif': 'gif',
+  'image/avif': 'avif',
+  'image/heic': 'jpg',
+  'image/heif': 'jpg',
+  'video/mp4': 'mp4',
+  'video/webm': 'webm',
+  'video/mpeg': 'mpeg',
+  'video/3gpp': 'mp4',
+  'video/quicktime': 'mp4',
+  'video/x-m4v': 'm4v',
+}
+const SHAREABLE = /\.(jpe?g|png|webp|gif|avif|bmp|mp4|m4v|webm|mpe?g|ogv)$/i
+
+/** A File that Android's share sheet accepts: a recognised extension and type. */
+export function shareableFile(blob: Blob, name: string, type: string, index: number): File {
+  let fileName = (name || `media-${index + 1}`).replace(/[\\/:*?"<>|]/g, '_')
+  let mime = type
+  if (!SHAREABLE.test(fileName)) {
+    const ext = EXT[type] ?? (type.startsWith('video/') ? 'mp4' : 'jpg')
+    fileName = fileName.replace(/\.[a-z0-9]{1,5}$/i, '') + '.' + ext
+  }
+  // MOV/3GP videos are MP4-family containers; label them so the share sheet accepts them.
+  if (type === 'video/quicktime' || type === 'video/3gpp') mime = 'video/mp4'
+  return new File([blob], fileName, { type: mime })
+}
+
 export async function mediaFiles(items: MediaItem[]): Promise<File[]> {
   const files: File[] = []
-  for (const m of items) {
+  for (const [i, m] of items.entries()) {
     const b = await idb.getBlob(m.id)
-    if (b) files.push(new File([b], m.name || `${m.id}`, { type: m.type }))
+    if (b) files.push(shareableFile(b, m.name, m.type, i))
   }
   return files
 }
